@@ -19,11 +19,32 @@
   writes it. Rejected? Resubmit the revised draft as a fresh cycle with new reviewers and no carried-over context.
 </p>
 
-<h3 align="center"><a href="#getting-started"><ins>Getting started</ins></a> · <a href="#walkthrough-one-paper-three-cycles">Walkthrough</a> · <a href="sail-spec/00-INDEX.md">Rebuild spec</a> · <a href="sail-spec/assets/review-agent.md">Frozen review agent</a></h3>
+<h3 align="center"><a href="docs/how-to-get-rejected-before-you-submit.pdf"><ins>Paper (PDF)</ins></a> · <a href="#paper-and-results">Results</a> · <a href="#getting-started">Getting started</a> · <a href="#walkthrough-one-paper-three-cycles">Walkthrough</a> · <a href="sail-spec/00-INDEX.md">Rebuild spec</a> · <a href="sail-spec/assets/review-agent.md">Frozen review agent</a></h3>
 
 <p align="center">
   <img src="docs/screenshots/04_reviews_arrived.png" alt="Cycle 1 of a paper: three reviewer cards with 4/10, 5/10 and 4/10 ratings, structured review comments tagged MAJOR, QUESTION and MINOR, and the manuscript rendered in serif on the right" width="960" />
 </p>
+
+## Paper and results
+
+The final write-up is **[How to Get Rejected Before You Submit](docs/how-to-get-rejected-before-you-submit.pdf)** (Team SAIL, revised December 2026). Numbers below are from that paper; they are ICLR archival evaluations, not a claim about live Claude reviewers in this demo.
+
+**Decision accuracy on the archived ICLR 2023 scorer set** (3,767 papers; borderline = mean rating 5–6.5). Overall ROC AUC was 0.965 for each scorer:
+
+| Method | All | Borderline | Other |
+| --- | ---: | ---: | ---: |
+| Mean rating ≥ 5.5 | 84.7% | 69.7% | 99.0% |
+| Tuned mean-rating cutoff (fold-selected 6.0) | 89.6% | 79.7% | 99.0% |
+| SAIL **v1** (reads reviews, no discussion thread) | **89.8%** | 80.1% | 99.0% |
+| SAIL **v2.1** (can use discussion; generator also conditioned on length) | **89.1%** | 78.8% | 98.9% |
+
+Most of v1’s gain over the simple 5.5 rule is reproduced by moving the rating cutoff: on the 1,840 borderline papers, shifting 5.5 → 6.0 recovered 185 net decisions; v1 recovered 191 more than the 5.5 rule. The paper therefore treats final accept/reject as largely predictable from reviewer scores alone once the cutoff is tuned (89.6%), with v1 at 89.8% and the discussion-capable v2.1 archive at 89.1%.
+
+**Tied-score ranking (ICLR 2023).** Across 16,132 accepted–rejected pairs that share an identical rating profile, exact-match concordance (half credit for ties) was 57.74% for a title+abstract TF–IDF logistic model, **52.21% for review prose alone**, and **56.82% for a binary check that an abstract contains an HTTP(S) URL**. That URL analysis is exploratory: deleting URL spans from test inputs dropped the title+abstract model to 52.75%, but the paper cannot date when links appeared (submission vs. rebuttal vs. after acceptance). Review prose led unrestricted comparisons; titles and abstracts led under rating matching in four of five held-out years.
+
+**Adapters.** The paper describes rank-32 LoRA adapters on Qwen3-8B for distinct tasks (v1 scorer, v2 area chair, v2.1 meta-review generator). Interactive reviewers in the product are prompted separately; a fine-tuned reviewer candidate was not deployed.
+
+---
 
 ## Features
 
@@ -273,7 +294,7 @@ The frozen Track 2 artifact, [`review-agent.md`](sail-spec/assets/review-agent.m
 | Rank by continuous `pred`, not the clamped 1–99 score | Two-paper live dry run: strong 0.3675 versus weak 0.0940, a 4× separation on 4-page inputs. |
 | Hard grounding rules | A one-line placeholder previously produced a fabricated 99-score review; the rules eliminate it. |
 
-Reported head metrics: score head Spearman 0.872 on test_2023, award-percentile median 98.7; meta-review head decision-logit accuracy 89.1%, AUC 0.965. Declared failure mode: absolute scores sit low on 4-page workshop papers because the head is calibrated on main-conference selectivity, so comparisons should use rank or `pred`.
+Reported head metrics (see [Paper and results](#paper-and-results) for the full table): score head Spearman 0.872 on test_2023, award-percentile median 98.7; decision accuracy **89.1% for the archived v2.1 meta-review head** (discussion-capable), **89.8% for v1** (reviews only, no thread), and **89.6% for a tuned mean-rating cutoff**—all with scorer AUC 0.965 on the ICLR 2023 archive. Declared failure mode: absolute scores sit low on 4-page workshop papers because the head is calibrated on main-conference selectivity, so comparisons should use rank or `pred`.
 
 </details>
 
@@ -412,6 +433,7 @@ There is no automated test suite. The acceptance gates are manual checklists in 
 | `src/data/corpusDistribution.ts` | The 47,209-paper histogram (50 bins) and tier medians. |
 | `serve/` | `sail_adapter.py`, `requirements.txt`, `Dockerfile`. |
 | `sail-spec/` | `00-INDEX.md` (map and ten common principles), `CLAUDE.md` (session entry point), `STATE.md` (living checklist), `GOAL.md` (mission prompts), numbered units for foundation, design tokens, contracts, API, data, state, UI, wiring, backend, ops (GCE, VESSL), training (GPU plan), harness, hackathon Track 2, `golden/` transcripts, `assets/` (`review_paper.py`, `hackathon_score.py`, `agent_review_submit.py`, `build_topic_maturity.py`, `topic_maturity.json`, `startup.sh`, `review-agent.md`). |
+| `docs/how-to-get-rejected-before-you-submit.pdf` | Final paper (Team SAIL, revised December 2026). |
 | `docs/screenshots/` | The captures used on this page, taken from the mock loop on 12 July 2026. |
 | `LICENSES/open-science-MIT.txt` | License of the upstream Open Science Desktop UI that this port follows. |
 | `.env.example` | `VITE_RALPH_API_URL`. |
