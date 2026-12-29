@@ -29,7 +29,7 @@
 
 The final write-up is **[How to Get Rejected Before You Submit](docs/how-to-get-rejected-before-you-submit.pdf)** (Team SAIL, revised December 2026). Numbers below are from that paper; they are ICLR archival evaluations, not a claim about live Claude reviewers in this demo.
 
-**Decision accuracy on the archived ICLR 2023 scorer set** (3,767 papers; borderline = mean rating 5–6.5). Overall ROC AUC was 0.965 for each scorer:
+**Decision accuracy on the archived ICLR 2023 scorer set** (3,767 papers; borderline = mean rating 5–6.5). Overall ROC AUC was 0.965 for each scorer and 0.963 for the continuous mean rating. The final training manifest is missing, and a provisional source table marks all 3,767 evaluation IDs as training examples, so these scores are historical observations rather than a verified held-out test.
 
 | Method | All | Borderline | Other |
 | --- | ---: | ---: | ---: |
@@ -38,7 +38,7 @@ The final write-up is **[How to Get Rejected Before You Submit](docs/how-to-get-
 | SAIL **v1** (reads reviews, no discussion thread) | **89.8%** | 80.1% | 99.0% |
 | SAIL **v2.1** (can use discussion; generator also conditioned on length) | **89.1%** | 78.8% | 98.9% |
 
-Most of v1’s gain over the simple 5.5 rule is reproduced by moving the rating cutoff: on the 1,840 borderline papers, shifting 5.5 → 6.0 recovered 185 net decisions; v1 recovered 191 more than the 5.5 rule. The paper therefore treats final accept/reject as largely predictable from reviewer scores alone once the cutoff is tuned (89.6%), with v1 at 89.8% and the discussion-capable v2.1 archive at 89.1%.
+Most of v1’s gain over the simple 5.5 rule is reproduced by moving the rating cutoff: on the 1,840 borderline papers, shifting 5.5 → 6.0 recovered 185 net decisions; v1 recovered 191 more than the 5.5 rule. Against that fold-selected cutoff, the borderline gap is 6 decisions (1,473 vs 1,467). v1 and v2.1 differ in training and inputs, so their gap does not isolate discussion.
 
 **Tied-score ranking (ICLR 2023).** Across 16,132 accepted–rejected pairs that share an identical rating profile, exact-match concordance (half credit for ties) was 57.74% for a title+abstract TF–IDF logistic model, **52.21% for review prose alone**, and **56.82% for a binary check that an abstract contains an HTTP(S) URL**. That URL analysis is exploratory: deleting URL spans from test inputs dropped the title+abstract model to 52.75%, but the paper cannot date when links appeared (submission vs. rebuttal vs. after acceptance). Review prose led unrestricted comparisons; titles and abstracts led under rating matching in four of five held-out years.
 
@@ -294,7 +294,7 @@ The frozen Track 2 artifact, [`review-agent.md`](sail-spec/assets/review-agent.m
 | Rank by continuous `pred`, not the clamped 1–99 score | Two-paper live dry run: strong 0.3675 versus weak 0.0940, a 4× separation on 4-page inputs. |
 | Hard grounding rules | A one-line placeholder previously produced a fabricated 99-score review; the rules eliminate it. |
 
-Reported head metrics (see [Paper and results](#paper-and-results) for the full table): score head Spearman 0.872 on test_2023, award-percentile median 98.7; decision accuracy **89.1% for the archived v2.1 meta-review head** (discussion-capable), **89.8% for v1** (reviews only, no thread), and **89.6% for a tuned mean-rating cutoff**—all with scorer AUC 0.965 on the ICLR 2023 archive. Declared failure mode: absolute scores sit low on 4-page workshop papers because the head is calibrated on main-conference selectivity, so comparisons should use rank or `pred`.
+Reported head metrics (see [Paper and results](#paper-and-results) for the full table): score head Spearman 0.872 on test_2023, award-percentile median 98.7; decision accuracy **89.1% for the archived v2.1 meta-review head**, **89.8% for v1** (reviews only, no thread), and **89.6% for a tuned mean-rating cutoff**—scorer AUC 0.965, continuous mean-rating AUC 0.963 on the ICLR 2023 archive. Declared failure mode: absolute scores sit low on 4-page workshop papers because the head is calibrated on main-conference selectivity, so comparisons should use rank or `pred`.
 
 </details>
 
