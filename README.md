@@ -44,6 +44,8 @@ Most of v1’s gain over the simple 5.5 rule is reproduced by moving the rating 
 
 **Adapters.** The paper describes rank-32 LoRA adapters on Qwen3-8B for distinct tasks (v1 scorer, v2 area chair, v2.1 meta-review generator). Interactive reviewers in the product are prompted separately; a fine-tuned reviewer candidate was not deployed.
 
+**Corpus.** The project corpus was collected from OpenReview's public API on 2026-07-09 and holds 47,209 submissions with 677,118 posts in their review threads (reviewer reviews, meta-reviews, decisions, author rebuttals and discussion comments) across ICLR 2018–2026, ICML 2025–26, NeurIPS 2023–25 and UAI 2024. 25,073 of those posts are area-chair meta-reviews. The paper does not restate the 677,118 total; the training set it describes is the 24,673 review–meta-review pairs from ICLR and UAI.
+
 ---
 
 ## Features
