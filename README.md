@@ -19,7 +19,7 @@
   writes it. Rejected? Resubmit the revised draft as a fresh cycle with new reviewers and no carried-over context.
 </p>
 
-<h3 align="center"><a href="docs/how-to-get-rejected-before-you-submit.pdf"><ins>Paper (PDF)</ins></a> · <a href="#paper-and-results">Results</a> · <a href="#getting-started">Getting started</a> · <a href="#walkthrough-one-paper-three-cycles">Walkthrough</a> · <a href="sail-spec/00-INDEX.md">Rebuild spec</a> · <a href="sail-spec/assets/review-agent.md">Frozen review agent</a></h3>
+<h3 align="center"><a href="docs/how-to-get-rejected-before-you-submit.pdf"><ins>Paper (PDF)</ins></a> · <a href="#paper-and-results">Results</a> · <a href="#openreview-corpus">Data</a> · <a href="#getting-started">Getting started</a> · <a href="#walkthrough-one-paper-three-cycles">Walkthrough</a> · <a href="sail-spec/00-INDEX.md">Rebuild spec</a> · <a href="sail-spec/assets/review-agent.md">Frozen review agent</a></h3>
 
 <p align="center">
   <img src="docs/screenshots/04_reviews_arrived.png" alt="Cycle 1 of a paper: three reviewer cards with 4/10, 5/10 and 4/10 ratings, structured review comments tagged MAJOR, QUESTION and MINOR, and the manuscript rendered in serif on the right" width="960" />
@@ -27,24 +27,56 @@
 
 ## Paper and results
 
-The final write-up is **[How to Get Rejected Before You Submit](docs/how-to-get-rejected-before-you-submit.pdf)** (Team SAIL, revised December 2026). Numbers below are from that paper; they are ICLR archival evaluations, not a claim about live Claude reviewers in this demo.
+[**How to Get Rejected Before You Submit** (PDF)](docs/how-to-get-rejected-before-you-submit.pdf) · Team SAIL · Revised December 2026
 
-**Decision accuracy on the archived ICLR 2023 scorer set** (3,767 papers; borderline = mean rating 5–6.5). Overall ROC AUC was 0.965 for each scorer and 0.963 for the continuous mean rating. The final training manifest is missing, and a provisional source table marks all 3,767 evaluation IDs as training examples, so these scores are historical observations rather than a verified held-out test.
+In the live demo, [three Claude agents](serve/sail_adapter.py#L597-L650) review the manuscript. We trained three rank-32 Qwen3-8B LoRA adapters to work with existing reviews. The v1 judge reads reviews alone, v2 can also read the discussion, and v2.1 generates a length-conditioned meta-review. We tested a separate fine-tuned reviewer and kept it out of the demo after it missed our deployment criteria (paper §2 and Appendix B).
 
-| Method | All | Borderline | Other |
+### What the judge got right
+
+Given human reviews, how often did the judge agree with the committee? We checked its saved predictions against **3,767 ICLR 2023 decisions**. We could not verify whether the [training files](#how-we-checked-the-split) included any of these papers.
+
+| Method | All 3,767 | Borderline 1,840 | Other 1,927 |
 | --- | ---: | ---: | ---: |
 | Mean rating ≥ 5.5 | 84.7% | 69.7% | 99.0% |
-| Tuned mean-rating cutoff (fold-selected 6.0) | 89.6% | 79.7% | 99.0% |
-| SAIL **v1** (reads reviews, no discussion thread) | **89.8%** | 80.1% | 99.0% |
-| SAIL **v2.1** (can use discussion; generator also conditioned on length) | **89.1%** | 78.8% | 98.9% |
+| Tuned mean rating ≥ 6.0 | 89.6% | 79.7% | 99.0% |
+| SAIL v1, reviews only | **89.8%** | **80.1%** | 99.0% |
+| SAIL v2.1, with discussion | 89.1% | 78.8% | 98.9% |
 
-Most of v1’s gain over the simple 5.5 rule is reproduced by moving the rating cutoff: on the 1,840 borderline papers, shifting 5.5 → 6.0 recovered 185 net decisions; v1 recovered 191 more than the 5.5 rule. Against that fold-selected cutoff, the borderline gap is 6 decisions (1,473 vs 1,467). v1 and v2.1 differ in training and inputs, so their gap does not isolate discussion.
+On borderline papers (mean rating 5–6.5 inclusive), v1 gained 191 correct decisions over the 5.5 rule. Moving the cutoff to 6.0 gained 185. For each of five folds, we chose the cutoff on the other four. Every fold selected 6.0. Across all papers, v1 matched **3,381** decisions, the tuned rule **3,375**, and v2.1 **3,356**. ROC AUC was 0.965 for both scorers and 0.963 for the continuous mean rating. Training and inputs differ between versions, so the accuracy gap cannot isolate the effect of discussion (paper §9, Table 5).
 
-**Tied-score ranking (ICLR 2023).** Across 16,132 accepted–rejected pairs that share an identical rating profile, exact-match concordance (half credit for ties) was 57.74% for a title+abstract TF–IDF logistic model, **52.21% for review prose alone**, and **56.82% for a binary check that an abstract contains an HTTP(S) URL**. That URL analysis is exploratory: deleting URL spans from test inputs dropped the title+abstract model to 52.75%, but the paper cannot date when links appeared (submission vs. rebuttal vs. after acceptance). Review prose led unrestricted comparisons; titles and abstracts led under rating matching in four of five held-out years.
+### What happens when every rating ties?
 
-**Adapters.** The paper describes rank-32 LoRA adapters on Qwen3-8B for distinct tasks (v1 scorer, v2 area chair, v2.1 meta-review generator). Interactive reviewers in the product are prompted separately; a fine-tuned reviewer candidate was not deployed.
+In a separate experiment, we trained two TF–IDF logistic classifiers on earlier ICLR years. Among 1,770 borderline papers in 2023, we formed **16,132 accepted–rejected pairs**. Both papers in each pair had the same complete set of ratings, including repeated scores. Ranking the accepted paper higher earned one point, with half credit for ties.
 
-**Corpus.** The project corpus was collected from OpenReview's public API on 2026-07-09 and holds 47,209 submissions with 677,118 posts in their review threads (reviewer reviews, meta-reviews, decisions, author rebuttals and discussion comments) across ICLR 2018–2026, ICML 2025–26, NeurIPS 2023–25 and UAI 2024. 25,073 of those posts are area-chair meta-reviews. The paper does not restate the 677,118 total; the training set it describes is the 24,673 review–meta-review pairs from ICLR and UAI.
+| Input or rule | Concordance |
+| --- | ---: |
+| Title and abstract | 57.74% |
+| Presence of an HTTP(S) URL in the abstract | 56.82% |
+| Title and abstract with URLs removed at test time | 52.75% |
+| Review prose alone | 52.21% |
+
+Review prose led in unrestricted comparisons each year. Matching ratings reversed the ordering in four of five years. The URL check was exploratory. We cannot date the links, so the results do not show that adding a link improves acceptance chances (paper §§5–7).
+
+### OpenReview corpus
+
+We collected **47,209 submissions** and **677,118 review-thread notes** through the [OpenReview](https://openreview.net/) API on 9 July 2026. The export covers ICLR 2018–2026, ICML 2025–2026, NeurIPS 2023–2025 and UAI 2024. In the project export `icml_ac_feedback.csv`, we counted distinct `forum_id` values for submissions and distinct `note_id` values for notes. Each note has one `note_type` (paper §4).
+
+| Note type | Distinct notes |
+| --- | ---: |
+| Discussion comments (`comment`) | 318,029 |
+| Official reviews (`official_review`) | 182,328 |
+| Author rebuttals (`rebuttal`) | 118,232 |
+| Decisions (`decision`) | 33,456 |
+| Meta-reviews (`meta_review`) | 25,073 |
+| **Total** | **677,118** |
+
+The July report separately described **24,673 ICLR and UAI review–meta-review pairs**. One pair can combine several reviews with a single meta-review. Neither the raw note count nor the pair count establishes how many examples a specific checkpoint saw. The raw export is excluded from this repository.
+
+### How we checked the split
+
+- **Source table.** The `suggested_split` field in `train_pairs.csv` proposes a partition by venue and year. For ICLR it assigns 2026 to test, 2025 to validation and earlier years to training. This rule labels all 3,792 ICLR 2023 submissions as `train`, including the 3,767 papers with saved predictions.
+- **Archived judges.** The training script reads `train.jsonl`. The v1 evaluation example uses `test_2023.jsonl`. We lack the final list of training IDs for each checkpoint. The proposed labels and separate filenames can establish neither overlap nor a clean holdout (paper §9).
+- **Text classifiers.** For each evaluation year from 2019 through 2023, we fit vocabularies and classifiers using only earlier ICLR records. We excluded training rows matching a test forum ID, normalized title or nonempty normalized abstract. For 2023 this left 9,742 training papers and 3,792 evaluation papers (paper §4, Table 1).
 
 ---
 
@@ -56,7 +88,7 @@ Most of v1’s gain over the simple 5.5 rule is reproduced by moving the rating 
 
 ### Reviews first, score last
 
-A cycle mirrors a real venue. `submit` produces three reviewer reviews with an ICML-style 1–10 rating and a summary, and in live mode a full-length body plus soundness, presentation, contribution and confidence facets. No score exists at this point, and the composer says so: *score appears only with the meta-review*.
+On submission, three reviewers each return a summary and a rating on SAIL’s 1–10 scale. Live mode adds a full review with soundness, presentation, contribution and confidence ratings. The selection score appears only when the area chair writes the meta-review.
 
 </td>
 <td width="50%">
@@ -292,11 +324,11 @@ The frozen Track 2 artifact, [`review-agent.md`](sail-spec/assets/review-agent.m
 | A trained score head ranks; reviews carry the signal | Leave-one-out: removing one review moves the decision margin by ±12, editing the abstract moves it by ±0.4. |
 | Corpus-measured recency calibration, agent judgment excluded | Under identical neutral reviews the topic prior measured `p_accept` 0.99 (normalization) versus 0.003 (LLM agents); GAN share fell from 6.1% to 0.19% in-corpus. |
 | Confidence is handled by the harness, not trusted raw | A rating of 6 flipped from 0.001 to 0.924 when reviewer confidence dropped, as the head regressed to its 82%-accept prior. |
-| Claude reviewers instead of the fine-tuned reviewer head | The SFT reviewer trained on accept-only full texts scored reject-recall 0.08, so it was not shipped. |
+| Keep Claude reviewers in the live loop | The initial reviewer had 0.08 rejection recall in the Track 2 diagnostic. In the later 50-paper test, the revised reviewer scored 0.478 AUC and gave only 2 of 150 ratings at or below 3 (paper Appendix B). |
 | Rank by continuous `pred`, not the clamped 1–99 score | Two-paper live dry run: strong 0.3675 versus weak 0.0940, a 4× separation on 4-page inputs. |
 | Hard grounding rules | A one-line placeholder previously produced a fabricated 99-score review; the rules eliminate it. |
 
-Reported head metrics (see [Paper and results](#paper-and-results) for the full table): score head Spearman 0.872 on test_2023, award-percentile median 98.7; decision accuracy **89.1% for the archived v2.1 meta-review head**, **89.8% for v1** (reviews only, no thread), and **89.6% for a tuned mean-rating cutoff**—scorer AUC 0.965, continuous mean-rating AUC 0.963 on the ICLR 2023 archive. Declared failure mode: absolute scores sit low on 4-page workshop papers because the head is calibrated on main-conference selectivity, so comparisons should use rank or `pred`.
+The [archived decision results](#what-the-judge-got-right) evaluate the judge. The separate ranking head originally reported Spearman correlation of 0.872 and a median award percentile of 98.7. A later 3,789-row snapshot gave 0.831, with checkpoint identity unresolved (paper Appendix B). The head was calibrated on main-conference submissions and can score short workshop papers low.
 
 </details>
 
@@ -319,7 +351,9 @@ Reported head metrics (see [Paper and results](#paper-and-results) for the full 
 <details>
 <summary><strong>The GPU training plan (sail-spec/training/85)</strong></summary>
 
-The plan is an execution plan rather than a verbatim spec. It records five measured defects and their remedies: an accept-only reviewer SFT (reject-recall 0.08) fixed with 8,506 ICLR 2018–23 reject pairs; an 82:18 optimistic distribution fixed with year × decision reweighting; a reject-equals-old confound fixed with era-matched accept pairs, venue/year strings stripped from inputs, and inference-time recency calibration; confidence regressing to the accept prior, handled in the harness; and score-level inflation with correct ranking (ρ = 0.871) fixed with isotonic post-calibration. The three-hour cut is a 4× H100 DDP run (~2.2 h) followed by an evaluation chain and gates: discrimination AUC ≥ 0.65, share of ≤3 ratings ≥ 10%, downstream v2 accuracy ≥ 0.79. Only a passing run is promoted to serving. Closed tracks: synthetic self-generated data, length-instruction prompts, and any training on the test_2023 full texts.
+The [GPU plan](sail-spec/training/85-gpu-plan.md) identified 8,506 rejected ICLR papers as a potential source of reviewer training examples. The [July run](sail-spec/training/85-gpu-plan.md#L27-L34) used 3,500 rejected-paper pairs and removed years from the prompts in the same experiment. The experiment cannot distinguish their individual effects.
+
+We tested the reviewer on 25 accepted and 25 rejected manuscripts, with three ratings per paper. AUC moved from 0.482 to 0.478 and the share of ratings at or below 3 moved from 1/150 to 2/150. Both runs missed the minimum AUC of 0.65 and the 10% low-rating requirement. We kept the live Claude reviewers. The plan also describes proposed reweighting and score calibration experiments.
 
 </details>
 
