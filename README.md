@@ -13,10 +13,10 @@
 </p>
 
 <p align="center">
-  <strong>An Area-Chair-style review loop for your paper, run the way ICML runs it.</strong><br/>
-  Submit a manuscript and three reviewers respond. Argue back in a rebuttal thread, accept or deny AI-drafted<br/>
-  revision hunks, then request the meta-review. The 0–100 selectivity score exists only once the Area Chair<br/>
-  writes it. Rejected? Resubmit the revised draft as a fresh cycle with new reviewers and no carried-over context.
+  <strong>SAIL simulates ICML peer review while you still have time to revise.</strong><br/>
+  Give three reviewers a draft. Respond to their objections, choose which edits to make,<br/>
+  and read the simulated area chair’s meta-review and decision. Then send the revision to a fresh panel<br/>
+  to see whether the same questions come up again.
 </p>
 
 <h3 align="center"><a href="docs/how-to-get-rejected-before-you-submit.pdf"><ins>Paper (PDF)</ins></a> · <a href="#paper-and-results">Results</a> · <a href="#openreview-corpus">Data</a> · <a href="#getting-started">Getting started</a> · <a href="#walkthrough-one-paper-three-cycles">Walkthrough</a> · <a href="sail-spec/00-INDEX.md">Rebuild spec</a> · <a href="sail-spec/assets/review-agent.md">Frozen review agent</a></h3>
@@ -29,11 +29,17 @@
 
 [**How to Get Rejected Before You Submit** (PDF)](docs/how-to-get-rejected-before-you-submit.pdf) · Team SAIL · Revised December 2026
 
-In the live demo, [three Claude agents](serve/sail_adapter.py#L597-L650) review the manuscript. We trained three rank-32 Qwen3-8B LoRA adapters to work with existing reviews. The v1 judge reads reviews alone, v2 can also read the discussion, and v2.1 generates a length-conditioned meta-review. We tested a separate fine-tuned reviewer and kept it out of the demo after it missed our deployment criteria (paper §2 and Appendix B).
+### How we simulated ICML peer review
+
+Suppose a reviewer asks for a baseline that is already in your results table. With SAIL, you can point it out in your rebuttal or revise the draft and see whether a fresh reviewer finds it.
+
+- **Reviewer training.** We fine-tuned a model to write ICML-style reviews. Our [initial reviewer dataset](sail-spec/ops/81-vessl-serving.md#L107-L114) paired accepted papers from **ICML 2025 and ICLR 2024–2025** with human reviews. A [second run](sail-spec/training/85-gpu-plan.md#L27-L34) added 3,500 pairs from rejected papers and removed years from the prompts. Both candidates missed our deployment criteria (paper §2 and Appendix B).
+- **Live reviewers.** [Three Claude agents](serve/sail_adapter.py#L597-L650) read the draft in parallel. The [ICML reviewer prompt](serve/sail_adapter.py#L310-L329) assigns each a focus on novelty, experimental rigor or clarity. Each uses SAIL’s own 1–10 rating scale.
+- **Area chair.** We trained three rank-32 Qwen3-8B LoRA adapters to work with existing reviews. The v1 judge reads reviews alone, v2 can also read the discussion, and v2.1 generates a length-conditioned meta-review. The project’s review–meta-review pairs came from ICLR and UAI.
 
 ### What the judge got right
 
-Given human reviews, how often did the judge agree with the committee? We checked its saved predictions against **3,767 ICLR 2023 decisions**. We could not verify whether the [training files](#how-we-checked-the-split) included any of these papers.
+**Why evaluate on ICLR?** All 9,598 ICML papers in our export were accepted. To test whether the judge could distinguish acceptances from rejections, we used archived human reviews and **3,767 ICLR 2023 decisions**. The table measures agreement with those decisions. We could not verify whether the [training files](#how-we-checked-the-split) included any of these papers.
 
 | Method | All 3,767 | Borderline 1,840 | Other 1,927 |
 | --- | ---: | ---: | ---: |
